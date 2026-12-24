@@ -11,8 +11,25 @@ app = Flask(__name__)
 app.secret_key = Config.SESSION_SECRET
 app.config.update(
     SESSION_COOKIE_HTTPONLY=True,
-    SESSION_COOKIE_SAMESITE="Lax",
+    SESSION_COOKIE_SAMESITE="None" if Config.CROSS_SITE_COOKIES else "Lax",
+    SESSION_COOKIE_SECURE=Config.CROSS_SITE_COOKIES,
 )
+
+
+@app.after_request
+def add_cors_headers(response):
+    origin = request.headers.get("Origin", "")
+    if origin and origin in Config.ALLOWED_ORIGINS:
+        response.headers["Access-Control-Allow-Origin"] = origin
+        response.headers["Access-Control-Allow-Credentials"] = "true"
+        response.headers["Access-Control-Allow-Headers"] = "Content-Type"
+        response.headers["Access-Control-Allow-Methods"] = "GET,POST,DELETE,OPTIONS"
+    return response
+
+
+@app.route("/api/<path:_subpath>", methods=["OPTIONS"])
+def api_preflight(_subpath):
+    return ("", 204)
 
 database.init_db()
 

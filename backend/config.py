@@ -37,6 +37,15 @@ class Config:
     HOST = os.environ.get("HOST", "127.0.0.1").strip()
     PORT = int(os.environ.get("PORT", "5000") or 5000)
     DEBUG = os.environ.get("DEBUG", "false").strip().lower() == "true"
+    CROSS_SITE_COOKIES = os.environ.get("CROSS_SITE_COOKIES", "false").strip().lower() == "true"
+    ALLOWED_ORIGINS = [
+        origin.strip()
+        for origin in os.environ.get(
+            "ALLOWED_ORIGINS",
+            "https://thilak-maker.github.io,http://127.0.0.1:5000,http://localhost:5000",
+        ).split(",")
+        if origin.strip()
+    ]
 
     @classmethod
     def public_status(cls) -> dict:

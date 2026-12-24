@@ -1,4 +1,10 @@
 (() => {
+  // Empty string uses same-origin (local Flask). On GitHub Pages, set window.EDITH_API_BASE in config.js.
+  const API_BASE = (window.EDITH_API_BASE || "").replace(/\/+$/, "");
+  const apiUrl = (path) => `${API_BASE}${path}`;
+  const apiFetch = (path, options = {}) =>
+    fetch(apiUrl(path), { credentials: "include", ...options });
+
   const pinScreen = document.getElementById("pin-screen");
   const edithApp = document.getElementById("edith-app");
   const pinForm = document.getElementById("pin-form");
@@ -84,7 +90,7 @@
 
   async function checkAuth() {
     try {
-      const res = await fetch("/api/auth/status");
+      const res = await apiFetch("/api/auth/status");
       const data = await res.json();
       if (data.authenticated) showApp(data.config);
       else showPinScreen();
@@ -98,7 +104,7 @@
     pinError.textContent = "";
     const pin = pinInput.value.trim();
     try {
-      const res = await fetch("/api/auth/login", {
+      const res = await apiFetch("/api/auth/login", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ pin }),
@@ -119,7 +125,7 @@
 
   async function lockSession(msg = "EDITH locked.") {
     try {
-      await fetch("/api/auth/logout", { method: "POST" });
+      await apiFetch("/api/auth/logout", { method: "POST" });
     } catch {}
     showPinScreen(msg);
   }
@@ -151,7 +157,7 @@
   }
 
   async function loadHistory() {
-    const res = await fetch("/api/history");
+    const res = await apiFetch("/api/history");
     if (res.status === 401) return showPinScreen("Session expired. Enter PIN.");
     const data = await res.json();
     chatMessages.innerHTML = "";
@@ -189,7 +195,7 @@
     coreStateLabel.textContent = "THINKING";
 
     try {
-      const res = await fetch("/api/chat", {
+      const res = await apiFetch("/api/chat", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ message: clean }),
@@ -226,7 +232,7 @@
   // CLEAR CHAT
   document.getElementById("btn-clear").addEventListener("click", async () => {
     if (!confirm("Clear the entire conversation history?")) return;
-    const res = await fetch("/api/history/clear", { method: "POST" });
+    const res = await apiFetch("/api/history/clear", { method: "POST" });
     if (res.ok) {
       loadHistory();
       showToast("Chat cleared.");
@@ -318,7 +324,7 @@
   });
 
   async function loadSettings() {
-    const res = await fetch("/api/settings");
+    const res = await apiFetch("/api/settings");
     if (!res.ok) return;
     const data = await res.json();
     const s = data.settings;
@@ -348,7 +354,7 @@
       auto_speak: document.getElementById("setting-auto-speak").checked,
       auto_lock_minutes: document.getElementById("setting-auto-lock").value,
     };
-    const res = await fetch("/api/settings", {
+    const res = await apiFetch("/api/settings", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(payload),
@@ -364,7 +370,7 @@
   // REMINDERS
   async function loadReminders() {
     const list = document.getElementById("reminders-list");
-    const res = await fetch("/api/reminders");
+    const res = await apiFetch("/api/reminders");
     const data = await res.json();
     list.innerHTML = "";
     if (!data.reminders || data.reminders.length === 0) {
@@ -379,7 +385,7 @@
       del.textContent = "Delete";
       del.onclick = async () => {
         if (!confirm(`Delete reminder "${r.text}"?`)) return;
-        await fetch(`/api/reminders/${r.id}`, { method: "DELETE" });
+        await apiFetch(`/api/reminders/${r.id}`, { method: "DELETE" });
         loadReminders();
       };
       li.appendChild(del);

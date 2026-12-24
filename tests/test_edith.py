@@ -114,6 +114,44 @@ class EdithTestSuite(unittest.TestCase):
         self.assertIn("E.D.I.T.H.", html)
         self.assertNotIn("2607", html)
 
+    def test_cors_allows_only_configured_origins(self):
+        # Allowed origin gets echoed back with credentials
+        r = self.client.get("/api/auth/status", headers={"Origin": "https://thilak-maker.github.io"})
+        self.assertEqual(r.headers.get("Access-Control-Allow-Origin"), "https://thilak-maker.github.io")
+        self.assertEqual(r.headers.get("Access-Control-Allow-Credentials"), "true")
+
+        # Disallowed origin must NOT get CORS header
+        r = self.client.get("/api/auth/status", headers={"Origin": "https://evil.example.com"})
+        self.assertIsNone(r.headers.get("Access-Control-Allow-Origin"))
+
+    def test_cookie_config_local_and_cross_site(self):
+        import importlib
+        import os
+        from backend import config as cfg_mod
+
+        orig = os.environ.get("CROSS_SITE_COOKIES")
+        try:
+            # Local mode (false/unset)
+            os.environ["CROSS_SITE_COOKIES"] = "false"
+            importlib.reload(cfg_mod)
+            importlib.reload(edith_app)
+            self.assertEqual(edith_app.app.config["SESSION_COOKIE_SAMESITE"], "Lax")
+            self.assertFalse(edith_app.app.config["SESSION_COOKIE_SECURE"])
+
+            # Cross-site HTTPS mode (true)
+            os.environ["CROSS_SITE_COOKIES"] = "true"
+            importlib.reload(cfg_mod)
+            importlib.reload(edith_app)
+            self.assertEqual(edith_app.app.config["SESSION_COOKIE_SAMESITE"], "None")
+            self.assertTrue(edith_app.app.config["SESSION_COOKIE_SECURE"])
+        finally:
+            if orig is None:
+                os.environ.pop("CROSS_SITE_COOKIES", None)
+            else:
+                os.environ["CROSS_SITE_COOKIES"] = orig
+            importlib.reload(cfg_mod)
+            importlib.reload(edith_app)
+
 
 if __name__ == "__main__":
     unittest.main()
