@@ -1,0 +1,215 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>EDITH — Personal AI Assistant</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/edith.css') }}" />
+</head>
+<body>
+  <!-- Subtle HUD Background Grid -->
+  <div class="hud-bg"></div>
+
+  <!-- FULL-SCREEN PIN LOGIN GATE -->
+  <section id="pin-screen" class="pin-screen">
+    <div class="pin-card">
+      <div class="core-mini">
+        <div class="ring ring-1"></div>
+        <div class="ring ring-2"></div>
+        <div class="core-dot"></div>
+      </div>
+      <h1 class="brand-title">E.D.I.T.H.</h1>
+      <p class="brand-sub">Even Dead, I'm The Hero &bull; Secure Access</p>
+      <form id="pin-form" autocomplete="off">
+        <input
+          id="pin-input"
+          type="password"
+          inputmode="numeric"
+          maxlength="8"
+          placeholder="Enter PIN"
+          aria-label="Enter security PIN"
+          required
+        />
+        <button type="submit" class="btn-primary">UNLOCK</button>
+      </form>
+      <p id="pin-error" class="pin-error" role="alert"></p>
+      <p class="pin-hint">Protected by backend session authentication</p>
+    </div>
+  </section>
+
+  <!-- MAIN EDITH HUD WORKSPACE (Hidden until authenticated) -->
+  <main id="edith-app" class="edith-app hidden">
+    <!-- Top Header -->
+    <header class="hud-header">
+      <div class="header-left">
+        <span class="status-pulse"></span>
+        <div>
+          <div class="hud-logo">E.D.I.T.H.</div>
+          <div id="ai-status-text" class="hud-sub">Initializing neural core...</div>
+        </div>
+      </div>
+
+      <div class="header-center">
+        <div id="live-time" class="live-time">--:--:--</div>
+        <div id="live-date" class="live-date">---</div>
+      </div>
+
+      <div class="header-right">
+        <button id="btn-reminders" class="icon-btn" title="Reminders">Reminders</button>
+        <button id="btn-help" class="icon-btn" title="Help & Capabilities">Help</button>
+        <button id="btn-settings" class="icon-btn" title="Settings">Settings</button>
+        <button id="btn-clear" class="icon-btn danger" title="Clear Chat">Clear</button>
+        <button id="btn-lock" class="icon-btn warn" title="Lock EDITH">Lock</button>
+        <button id="btn-logout" class="icon-btn danger" title="Logout">Logout</button>
+      </div>
+    </header>
+
+    <!-- Main Layout -->
+    <div class="hud-body">
+      <!-- Left AI Core Panel -->
+      <aside class="core-panel">
+        <div id="ai-core" class="ai-core">
+          <div class="core-ring r1"></div>
+          <div class="core-ring r2"></div>
+          <div class="core-ring r3"></div>
+          <div class="core-center">
+            <span id="core-state-label">ONLINE</span>
+          </div>
+        </div>
+
+        <div class="mic-status-box">
+          <div class="mic-indicator-row">
+            <span id="mic-dot" class="mic-dot"></span>
+            <span id="mic-status">Mic Idle</span>
+          </div>
+          <div id="recognized-text" class="recognized-text">Click "Start Listening" to speak in Tamil, Tanglish, or English.</div>
+        </div>
+
+        <div class="voice-controls">
+          <button id="btn-listen-start" class="btn-cyan">Start Listening</button>
+          <button id="btn-listen-stop" class="btn-outline" disabled>Stop Listening</button>
+        </div>
+
+        <div class="quick-commands">
+          <div class="qc-title">Quick Commands</div>
+          <div class="qc-grid">
+            <button class="qc-btn" data-cmd="Edith, enna panra?">Enna panra?</button>
+            <button class="qc-btn" data-cmd="Inniku enna date?">Inniku date?</button>
+            <button class="qc-btn" data-cmd="Time enna?">Time enna?</button>
+            <button class="qc-btn" data-cmd="Chrome open pannu.">Open Chrome</button>
+            <button class="qc-btn" data-cmd="Calculator open pannu.">Calculator</button>
+            <button class="qc-btn" data-cmd="Notepad open pannu.">Notepad</button>
+            <button class="qc-btn" data-cmd="YouTube open pannu.">YouTube</button>
+            <button class="qc-btn" data-cmd="Enaku Python kathukudu.">Learn Python</button>
+          </div>
+        </div>
+      </aside>
+
+      <!-- Right Chat Panel -->
+      <section class="chat-panel">
+        <div id="chat-messages" class="chat-messages"></div>
+
+        <div id="thinking-bar" class="thinking-bar hidden">
+          <span class="dot"></span><span class="dot"></span><span class="dot"></span>
+          <span>EDITH is thinking...</span>
+        </div>
+
+        <form id="chat-form" class="chat-input-row" autocomplete="off">
+          <input
+            id="chat-input"
+            type="text"
+            placeholder="Type in Tamil, Tanglish, or English... (e.g., Chrome open pannu)"
+            aria-label="Message EDITH"
+          />
+          <button type="submit" id="btn-send" class="btn-primary">SEND</button>
+        </form>
+      </section>
+    </div>
+  </main>
+
+  <!-- Settings Modal -->
+  <div id="settings-modal" class="modal hidden" role="dialog" aria-modal="true">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h2>EDITH Settings</h2>
+        <button class="modal-close" data-close="settings-modal">&times;</button>
+      </div>
+      <div class="modal-body">
+        <label class="field">
+          <span>Speech Recognition Language</span>
+          <select id="setting-speech-lang">
+            <option value="en-IN">English / Tanglish (India)</option>
+            <option value="ta-IN">Tamil (தமிழ் - India)</option>
+            <option value="en-US">English (US)</option>
+          </select>
+        </label>
+        <label class="field">
+          <span>Assistant Voice</span>
+          <select id="setting-voice-name"></select>
+        </label>
+        <label class="field">
+          <span>Speech Speed: <strong id="rate-label">1.0x</strong></span>
+          <input id="setting-voice-rate" type="range" min="0.7" max="1.6" step="0.1" value="1.0" />
+        </label>
+        <label class="field checkbox-field">
+          <input id="setting-auto-speak" type="checkbox" checked />
+          <span>Read AI replies aloud automatically</span>
+        </label>
+        <label class="field">
+          <span>Auto-lock after inactivity (minutes)</span>
+          <input id="setting-auto-lock" type="number" min="1" max="60" value="5" />
+        </label>
+        <div class="ai-info-box" id="settings-ai-info"></div>
+      </div>
+      <div class="modal-footer">
+        <button id="btn-save-settings" class="btn-cyan">Save Settings</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Help Modal -->
+  <div id="help-modal" class="modal hidden" role="dialog" aria-modal="true">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h2>Capabilities &amp; Commands</h2>
+        <button class="modal-close" data-close="help-modal">&times;</button>
+      </div>
+      <div class="modal-body help-content">
+        <h3>What EDITH Can Do</h3>
+        <ul>
+          <li>Converse naturally in <strong>Tamil, Tanglish, and English</strong>.</li>
+          <li>Launch allowlisted apps: <code>Chrome open pannu</code>, <code>Notepad open pannu</code>, <code>Calculator open pannu</code>, <code>YouTube open pannu</code>.</li>
+          <li>Search Google: <code>Google la Python tutorial search pannu</code>.</li>
+          <li>Save reminders: <code>Enaku oru reminder create pannu: drink water</code>.</li>
+          <li>Check clock &amp; date: <code>Time enna?</code>, <code>Inniku enna date?</code>.</li>
+          <li>Voice input &amp; spoken replies with selectable voice and speed.</li>
+        </ul>
+        <h3>Safety Limits</h3>
+        <ul>
+          <li>Never executes arbitrary shell commands from AI text.</li>
+          <li>Never accesses passwords or private files without permission.</li>
+          <li>Sensitive actions (like deleting files or settings) are blocked without manual confirmation.</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+
+  <!-- Reminders Modal -->
+  <div id="reminders-modal" class="modal hidden" role="dialog" aria-modal="true">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h2>Saved Reminders</h2>
+        <button class="modal-close" data-close="reminders-modal">&times;</button>
+      </div>
+      <div class="modal-body">
+        <ul id="reminders-list" class="reminders-list"></ul>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Notification -->
+  <div id="toast" class="toast hidden"></div>
+
+  <script src="{{ url_for('static', filename='js/edith.js') }}"></script>
+</body>
+</html>

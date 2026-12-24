@@ -1,0 +1,119 @@
+import unittest
+
+import app as edith_app
+from backend import database, language
+
+
+class EdithTestSuite(unittest.TestCase):
+    def setUp(self):
+        edith_app.app.config["TESTING"] = True
+        self.client = edith_app.app.test_client()
+        database.init_db()
+        database.clear_messages()
+
+    def test_language_detection(self):
+        self.assertEqual(language.detect_language("Edith, enna panra?"), "tanglish")
+        self.assertEqual(language.detect_language("Inniku enna date?"), "tanglish")
+        self.assertEqual(language.detect_language("Chrome open pannu."), "tanglish")
+        self.assertEqual(language.detect_language("Explain this in Tanglish."), "tanglish")
+        self.assertEqual(language.detect_language("இன்று என்ன தேதி?"), "tamil")
+        self.assertEqual(language.detect_language("What is the weather today?"), "english")
+
+    def test_auth_required_and_pin_security(self):
+        # Unauthenticated chat must be blocked
+        r = self.client.post("/api/chat", json={"message": "hello"})
+        self.assertEqual(r.status_code, 401)
+
+        # Wrong PIN denied
+        r = self.client.post("/api/auth/login", json={"pin": "0000"})
+        self.assertEqual(r.status_code, 401)
+        self.assertFalse(r.get_json()["ok"])
+
+        # Correct PIN accepted
+        r = self.client.post("/api/auth/login", json={"pin": "2607"})
+        self.assertEqual(r.status_code, 200)
+        self.assertTrue(r.get_json()["ok"])
+
+        # Verify PIN is NOT exposed in public config
+        cfg = r.get_json()["config"]
+        self.assertNotIn("2607", str(cfg))
+        self.assertNotIn("pin", str(cfg).lower())
+
+        # Logout locks again
+        r = self.client.post("/api/auth/logout")
+        self.assertEqual(r.status_code, 200)
+        r = self.client.post("/api/chat", json={"message": "hello"})
+        self.assertEqual(r.status_code, 401)
+
+    def test_commands_and_conversations(self):
+        self.client.post("/api/auth/login", json={"pin": "2607"})
+
+        cases = [
+            ("Edith, enna panra?", "tanglish", None),
+            ("Inniku enna date?", "tanglish", "get_date"),
+            ("Time enna?", "tanglish", "get_time"),
+            ("Chrome open pannu.", "tanglish", "open_chrome"),
+            ("Notepad open pannu.", "tanglish", "open_notepad"),
+            ("Calculator open pannu.", "tanglish", "open_calculator"),
+            ("YouTube open pannu.", "tanglish", "open_youtube"),
+            ("Google la Python tutorial search pannu.", "tanglish", "google_search"),
+            ("Enaku Python kathukudu.", "tanglish", None),
+            ("வணக்கம் EDITH", "tamil", None),
+            ("Hello EDITH", "english", None),
+            ("delete file important.txt", "english", "sensitive_blocked"),
+        ]
+
+        for msg, expected_lang, expected_action in cases:
+            r = self.client.post("/api/chat", json={"message": msg, "dry_run": True})
+            self.assertEqual(r.status_code, 200, f"Failed for: {msg}")
+            data = r.get_json()
+            self.assertTrue(data["ok"])
+            self.assertEqual(data["language"], expected_lang, f"Wrong lang for: {msg}")
+            if expected_action:
+                self.assertEqual(data.get("action"), expected_action, f"Wrong action for: {msg}")
+            self.assertTrue(len(data["reply"]["content"]) > 0)
+
+    def test_reminders_and_clear_chat(self):
+        self.client.post("/api/auth/login", json={"pin": "2607"})
+
+        # Create reminder
+        r = self.client.post("/api/chat", json={"message": "Enaku oru reminder create pannu: drink water"})
+        self.assertEqual(r.status_code, 200)
+        self.assertEqual(r.get_json()["action"], "create_reminder")
+
+        # List reminders
+        r = self.client.get("/api/reminders")
+        self.assertEqual(r.status_code, 200)
+        reminders = r.get_json()["reminders"]
+        self.assertTrue(any("drink water" in item["text"].lower() for item in reminders))
+
+        # Delete created reminder
+        rid = reminders[0]["id"]
+        r = self.client.delete(f"/api/reminders/{rid}")
+        self.assertEqual(r.status_code, 200)
+
+        # Clear chat
+        r = self.client.post("/api/history/clear")
+        self.assertEqual(r.status_code, 200)
+        r = self.client.get("/api/history")
+        self.assertEqual(len(r.get_json()["messages"]), 0)
+
+    def test_settings_roundtrip(self):
+        self.client.post("/api/auth/login", json={"pin": "2607"})
+        r = self.client.post("/api/settings", json={"speech_lang": "ta-IN", "voice_rate": "1.2"})
+        self.assertEqual(r.status_code, 200)
+        r = self.client.get("/api/settings")
+        s = r.get_json()["settings"]
+        self.assertEqual(s["speech_lang"], "ta-IN")
+        self.assertEqual(s["voice_rate"], "1.2")
+
+    def test_index_renders_without_pin_leak(self):
+        r = self.client.get("/")
+        self.assertEqual(r.status_code, 200)
+        html = r.get_data(as_text=True)
+        self.assertIn("E.D.I.T.H.", html)
+        self.assertNotIn("2607", html)
+
+
+if __name__ == "__main__":
+    unittest.main()
