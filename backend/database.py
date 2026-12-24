@@ -40,6 +40,14 @@ def init_db() -> None:
         conn.commit()
 
 
+def health_check() -> None:
+    conn = _connect()
+    try:
+        conn.execute("SELECT 1")
+    finally:
+        conn.close()
+
+
 def add_message(role: str, content: str, language: str = "english", action_info: str = "") -> Dict[str, Any]:
     created_at = datetime.now().isoformat(timespec="seconds")
     with _connect() as conn:

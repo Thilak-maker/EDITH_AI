@@ -27,6 +27,8 @@ jobs:
           python-version: "3.12"
 
       - name: Build static frontend (docs/)
+        env:
+          EDITH_API_BASE: ${{ vars.EDITH_API_BASE }}
         run: python build_pages.py
 
       - name: Verify Pages artifact layout

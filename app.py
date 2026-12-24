@@ -1,4 +1,5 @@
 import hmac
+import sqlite3
 import time
 from functools import wraps
 
@@ -20,6 +21,7 @@ app.config.update(
 def add_cors_headers(response):
     origin = request.headers.get("Origin", "")
     if origin and origin in Config.ALLOWED_ORIGINS:
+        response.vary.add("Origin")
         response.headers["Access-Control-Allow-Origin"] = origin
         response.headers["Access-Control-Allow-Credentials"] = "true"
         response.headers["Access-Control-Allow-Headers"] = "Content-Type"
@@ -32,6 +34,16 @@ def api_preflight(_subpath):
     return ("", 204)
 
 database.init_db()
+
+
+@app.route("/health", methods=["GET"])
+def health():
+    try:
+        database.health_check()
+    except sqlite3.Error:
+        app.logger.exception("Health check failed.")
+        return jsonify({"ok": False, "status": "unavailable"}), 503
+    return jsonify({"ok": True, "status": "ok"})
 
 
 def _is_authenticated() -> bool:

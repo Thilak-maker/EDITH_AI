@@ -114,15 +114,57 @@ class EdithTestSuite(unittest.TestCase):
         self.assertIn("E.D.I.T.H.", html)
         self.assertNotIn("2607", html)
 
+    def test_health_endpoint_is_public_and_checks_database(self):
+        r = self.client.get("/health")
+        self.assertEqual(r.status_code, 200)
+        self.assertEqual(r.get_json(), {"ok": True, "status": "ok"})
+
     def test_cors_allows_only_configured_origins(self):
         # Allowed origin gets echoed back with credentials
         r = self.client.get("/api/auth/status", headers={"Origin": "https://thilak-maker.github.io"})
         self.assertEqual(r.headers.get("Access-Control-Allow-Origin"), "https://thilak-maker.github.io")
         self.assertEqual(r.headers.get("Access-Control-Allow-Credentials"), "true")
+        self.assertIn("Origin", r.headers.get("Vary", ""))
+
+        preflight = self.client.options(
+            "/api/auth/login",
+            headers={"Origin": "https://thilak-maker.github.io"},
+        )
+        self.assertEqual(preflight.status_code, 200)
+        self.assertEqual(
+            preflight.headers.get("Access-Control-Allow-Origin"),
+            "https://thilak-maker.github.io",
+        )
+        self.assertEqual(preflight.headers.get("Access-Control-Allow-Credentials"), "true")
 
         # Disallowed origin must NOT get CORS header
         r = self.client.get("/api/auth/status", headers={"Origin": "https://evil.example.com"})
         self.assertIsNone(r.headers.get("Access-Control-Allow-Origin"))
+
+    def test_database_path_uses_environment_override(self):
+        import os
+        import subprocess
+        import sys
+        import tempfile
+        from pathlib import Path
+
+        with tempfile.TemporaryDirectory() as temp_dir:
+            expected_path = Path(temp_dir) / "edith.db"
+            env = os.environ.copy()
+            env["EDITH_DB_PATH"] = str(expected_path)
+            result = subprocess.run(
+                [
+                    sys.executable,
+                    "-c",
+                    "from backend.config import Config; print(Config.DB_PATH)",
+                ],
+                check=True,
+                capture_output=True,
+                env=env,
+                text=True,
+            )
+
+        self.assertEqual(Path(result.stdout.strip()), expected_path)
 
     def test_cookie_config_local_and_cross_site(self):
         import importlib

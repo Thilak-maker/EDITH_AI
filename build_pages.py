@@ -1,4 +1,6 @@
 """Build a static, secret-free frontend bundle for GitHub Pages into ./docs."""
+import json
+import os
 import re
 import shutil
 from pathlib import Path
@@ -20,10 +22,11 @@ def build() -> None:
     shutil.copy2(STATIC_DIR / "js" / "edith.js", OUT_DIR / "js" / "edith.js")
 
     # Public frontend config (NO API keys or PINs!)
+    api_base = os.environ.get("EDITH_API_BASE", "").strip().rstrip("/")
     (OUT_DIR / "config.js").write_text(
         "// Set this to your separately hosted HTTPS EDITH backend URL.\n"
         "// Example: window.EDITH_API_BASE = 'https://your-edith-backend.onrender.com';\n"
-        "window.EDITH_API_BASE = '';\n",
+        f"window.EDITH_API_BASE = {json.dumps(api_base)};\n",
         encoding="utf-8",
     )
 

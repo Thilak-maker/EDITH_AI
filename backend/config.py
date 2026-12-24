@@ -26,7 +26,7 @@ _load_env_file(ENV_PATH)
 
 class Config:
     BASE_DIR = BASE_DIR
-    DB_PATH = BASE_DIR / "edith.db"
+    DB_PATH = Path(os.environ.get("EDITH_DB_PATH", "").strip() or BASE_DIR / "edith.db")
     EDITH_PIN = os.environ.get("EDITH_PIN", "2607").strip()
     SESSION_SECRET = os.environ.get("SESSION_SECRET", "").strip() or secrets.token_hex(32)
     AUTO_LOCK_MINUTES = max(1, int(os.environ.get("AUTO_LOCK_MINUTES", "5") or 5))

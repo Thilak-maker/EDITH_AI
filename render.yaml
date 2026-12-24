@@ -1,0 +1,30 @@
+services:
+  - type: web
+    name: edith-ai-backend
+    runtime: python
+    plan: 0.5c-512mb
+    autoDeployTrigger: "off"
+    buildCommand: pip install -r requirements.txt
+    startCommand: gunicorn app:app --bind 0.0.0.0:$PORT --workers 1 --threads 4
+    healthCheckPath: /health
+    disk:
+      name: edith-ai-data
+      mountPath: /var/data
+      sizeGB: 1
+    envVars:
+      - key: EDITH_PIN
+        sync: false
+      - key: AI_API_KEY
+        sync: false
+      - key: SESSION_SECRET
+        generateValue: true
+      - key: AI_PROVIDER
+        value: gemini
+      - key: AI_MODEL
+        value: gemini-2.0-flash
+      - key: ALLOWED_ORIGINS
+        value: https://thilak-maker.github.io
+      - key: CROSS_SITE_COOKIES
+        value: "true"
+      - key: EDITH_DB_PATH
+        value: /var/data/edith.db
