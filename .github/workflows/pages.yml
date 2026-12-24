@@ -29,6 +29,14 @@ jobs:
       - name: Build static frontend (docs/)
         run: python build_pages.py
 
+      - name: Verify Pages artifact layout
+        run: |
+          test -f docs/index.html
+          test -f docs/config.js
+          test -f docs/css/edith.css
+          test -f docs/js/edith.js
+          test ! -e docs/docs
+
       - name: Verify no secrets or Jinja tags leaked into docs/
         run: |
           if grep -rn "url_for" docs/; then echo "Unresolved Jinja tag found"; exit 1; fi
